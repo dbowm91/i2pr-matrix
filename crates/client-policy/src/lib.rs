@@ -196,9 +196,7 @@ impl ConnectGate {
             }
             let (name, value) = line.split_once(':').ok_or(PolicyError::MalformedConnect)?;
             if name.is_empty()
-                || !name
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
                 || seen.iter().any(|other| other.eq_ignore_ascii_case(name))
                 || !value.bytes().all(|b| (b' '..=b'~').contains(&b))
             {
@@ -218,8 +216,7 @@ impl ConnectGate {
             } else if name.eq_ignore_ascii_case("proxy-connection")
                 || name.eq_ignore_ascii_case("connection")
             {
-                if !value.eq_ignore_ascii_case("keep-alive")
-                    && !value.eq_ignore_ascii_case("close")
+                if !value.eq_ignore_ascii_case("keep-alive") && !value.eq_ignore_ascii_case("close")
                 {
                     return Err(PolicyError::MalformedConnect);
                 }

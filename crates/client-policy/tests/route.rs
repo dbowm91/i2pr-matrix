@@ -76,7 +76,10 @@ fn proxy_address_must_be_a_literal_local_socket() {
         "[::ffff:127.0.0.1]:8123",
         "http://127.0.0.1:8123",
     ] {
-        assert_eq!(LoopbackProxy::parse(endpoint), Err(PolicyError::InvalidProxy));
+        assert_eq!(
+            LoopbackProxy::parse(endpoint),
+            Err(PolicyError::InvalidProxy)
+        );
     }
 }
 
@@ -137,12 +140,16 @@ fn ambiguous_or_body_bearing_connect_heads_fail_closed() {
         format!("CONNECT {authority} HTTP/1.1\r\n\r\n"),
         format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\nhost: {authority}\r\n\r\n"),
         format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\nContent-Length: 0\r\n\r\n"),
-        format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\nTransfer-Encoding: chunked\r\n\r\n"),
+        format!(
+            "CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\nTransfer-Encoding: chunked\r\n\r\n"
+        ),
         format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n\r\nbody"),
         format!("CONNECT {authority} HTTP/1.1\r\n Host: {authority}\r\n\r\n"),
         format!("CONNECT {authority} HTTP/1.1\nHost: {authority}\n\n"),
         format!("GET https://{authority}/ HTTP/1.1\r\nHost: {authority}\r\n\r\n"),
-        format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\nProxy-Authorization: secret\r\n\r\n"),
+        format!(
+            "CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\nProxy-Authorization: secret\r\n\r\n"
+        ),
     ] {
         assert!(gate.admit(raw.as_bytes()).is_err());
     }
@@ -159,5 +166,8 @@ fn supported_proxy_headers_do_not_expand_authority() {
     let raw = format!(
         "CONNECT {authority} HTTP/1.1\r\nHOST: {authority}\r\nUser-Agent: matrix-client\r\nProxy-Connection: keep-alive\r\n\r\n"
     );
-    assert_eq!(gate.admit(raw.as_bytes()).unwrap().as_http_authority(), authority);
+    assert_eq!(
+        gate.admit(raw.as_bytes()).unwrap().as_http_authority(),
+        authority
+    );
 }

@@ -1,7 +1,7 @@
 # Matrix client transport
 
 This initial client policy is deliberately dependency-free and has no socket,
-network, router, Matrix SDK or TLS implementation. It accepts one explicitly
+router, Matrix SDK or TLS implementation in its policy layer. It accepts one explicitly
 configured HTTPS root, only a canonical standard 52-character
 `.b32.i2p` destination hash, and one nonzero port. A CONNECT head must target
 exactly that origin and carry its matching Host. No hostname aliases, extended
@@ -16,7 +16,7 @@ and enforce deadlines and resource bounds.
 
 The standalone loopback proxy endpoint type distinguishes local IPC from the
 Matrix destination. It is not proof that a proxy is trustworthy or that a
-socket listener exists. No actual listener is shipped by this crate.
+socket listener exists. A separate one-shot relay module provides a standalone fixture listener; it is not a production daemon or a managed AppHost adapter.
 
 ## Next integration
 
@@ -65,3 +65,7 @@ URLs, WebRTC/TURN/STUN, and ordinary public federation remain out of scope.
 
 No live I2P traffic, real account, network sandbox, SDK runtime, TLS, or
 Matrix interoperability is qualified by the policy crate's mock tests.
+
+## Standalone one-shot relay
+
+`relay::OneShotRelay` binds a literal loopback socket and accepts just one connection before dropping the listener. It admits exactly the policy-configured CONNECT authority, invokes a supplied local stream opener once, and returns a local status before forwarding opaque bidirectional bytes with bounded buffers and half-close propagation. Split heads and bounded coalesced tunnel bytes are handled. The relay does not create an outbound socket, resolve a name, terminate TLS, or retry a failed opener. Cancellation and an absolute deadline apply to accept, header, response and relay work; the caller-provided synchronous opener must cooperate with both. `LocalStream` accepts already-established loopback TCP streams, not a general dialer or proof of SAM negotiation. A production authenticated local IPC boundary, managed host integration, reusable bounded admission, TLS and Matrix qualification remain separate. Run `cargo test -p i2pr-matrix-client-policy --test relay --locked` for the offline two-endpoint fixtures.

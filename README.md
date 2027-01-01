@@ -6,7 +6,7 @@ This is an early development foundation, not a functioning Matrix client or home
 
 ## Available now
 
-- `i2pr-matrix-client-policy`: a dependency-free Rust library for a fixed HTTPS homeserver on a canonical standard Base32 I2P destination. It gates a bounded complete CONNECT request to the exact configured host and port, validates a literal loopback proxy address, and exposes a scoped connector callback with no fallback. It opens no sockets.
+- `i2pr-matrix-client-policy`: a dependency-free Rust library for a fixed HTTPS homeserver on a canonical standard Base32 I2P destination. It gates a bounded complete CONNECT request to the exact configured host and port, validates a literal loopback proxy address, and exposes a scoped connector callback with no fallback. Its separate one-shot standalone loopback relay accepts one connection and uses an injected already-established local stream, without any outbound dial or TLS termination.
 - [Synapse federation fixture](federation/README.md): an offline Python renderer and allowlist checker for the configuration of two distinct I2P-only Matrix homeservers. It issues no network request or starts any homeserver.
 
 ## Verify

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod relay;
+
 use std::{fmt, net::SocketAddr, num::NonZeroU16};
 
 pub const MAX_CONNECT_HEAD_BYTES: usize = 4096;

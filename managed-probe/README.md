@@ -1,0 +1,9 @@
+# Managed Matrix transport probe
+
+This development-only application exercises the actual private SAM STREAM boundary of a revision-pinned I2PR router, through its signed package installation, explicit publisher trust, secured AppHost and app manager. It receives only the SAM grant, creates two transient local PRIMARY identities and STREAM children, and obtains the synthetic peer's full Destination through SAM. It derives a canonical Base32 hash using SHA-256, checks the exact HTTPS authority and virtual port 443 using the client-policy CONNECT gate, refuses a different hash and port, and resolves the accepted Base32 name back to the same Destination through SAM's local naming surface before opening a stream.
+
+The probe exchanges fixed opaque binary fixture bytes in both directions, including split input and non-UTF-8 bytes, then closes all four handles. There is no guest socket, ordinary DNS, public peer, Matrix account, TLS bypass or certificate management. The binary records only fixed outcome and phase labels, never the transient Destination. Opaque bytes are not a TLS handshake or Matrix protocol session.
+
+The separate CI lane checks out I2PR revision `82a6648bd299d0daefb83b892827ef3ccd716093` under `router/`; the probe uses path dependencies from that disposable checkout. It modifies only the existing router's test harness to install the signed external fixture, never router product code. It builds a static app and verifies no ELF interpreter. The default workspace verification and product dependency graph remain unchanged.
+
+This is not a deployable Matrix client, an adapter for the existing loopback relay, a general-purpose private stream runtime or a live federation proof. The ordinary application transport still requires a bounded reusable managed stream adapter and end-to-end certificate-verified TLS with the Matrix SDK.

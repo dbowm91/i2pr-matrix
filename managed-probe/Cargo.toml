@@ -21,3 +21,9 @@ sha2 = "=0.10.9"
 rustls = { version = "=0.23.35", default-features = false, features = ["ring", "std"] }
 rcgen = { version = "=0.13.2", default-features = false, features = ["ring"] }
 time = "=0.3.44"
+
+# Development-only protocol and no-network SDK state machine.
+ruma = { version = "=0.12.5", default-features = false, features = ["client-api-c", "client-api-s"] }
+matrix-sdk-base = { version = "=0.13.0", default-features = false }
+http = "1"
+httparse = "=1.10.1"

@@ -9,6 +9,8 @@ use std::io::{Cursor, Read, Write};
 use std::path::Path;
 use std::sync::Arc;
 
+mod matrix_protocol;
+
 const FLIGHT_LIMIT: usize = 4096;
 const FLIGHT_COUNT: usize = 16;
 const REQUEST: &[u8] = b"GET /_matrix/client/versions HTTP/1.1\r\n";
@@ -19,6 +21,7 @@ pub(super) enum Case {
     Valid,
     BadCa,
     BadSan,
+    MatrixProtocol,
 }
 
 impl Case {
@@ -28,6 +31,7 @@ impl Case {
             "catalog.matrix.tlsvalid" => Ok(Some(Self::Valid)),
             "catalog.matrix.tlsbadca" => Ok(Some(Self::BadCa)),
             "catalog.matrix.tlsbadsan" => Ok(Some(Self::BadSan)),
+            "catalog.matrix.tlsprotocol" => Ok(Some(Self::MatrixProtocol)),
             _ => Err("unexpected fixture application".into()),
         }
     }
@@ -37,6 +41,7 @@ impl Case {
             Self::Valid => "valid",
             Self::BadCa => "unknown_ca",
             Self::BadSan => "wrong_san",
+            Self::MatrixProtocol => "protocol",
         }
     }
 }
@@ -137,7 +142,7 @@ fn expect_refusal(case: Case, error: &Error) -> Result<(), ProbeError> {
     }
 }
 
-fn read_plain(connection: &mut Connection, expected: &[u8]) -> Result<(), ProbeError> {
+fn read_plain(connection: &mut Connection, expected: &[u8]) -> Result<Vec<u8>, ProbeError> {
     let mut read = vec![0_u8; expected.len()];
     connection.reader().read_exact(&mut read)?;
     if read != expected {
@@ -145,7 +150,7 @@ fn read_plain(connection: &mut Connection, expected: &[u8]) -> Result<(), ProbeE
     }
     let mut extra = [0_u8; 1];
     match connection.reader().read(&mut extra) {
-        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(read),
         _ => Err("unexpected extra TLS plaintext or EOF".into()),
     }
 }
@@ -178,7 +183,7 @@ pub(super) async fn exercise(
             break;
         }
     }
-    if case != Case::Valid || client.is_handshaking() || server.is_handshaking() {
+    if !matches!(case, Case::Valid | Case::MatrixProtocol) || client.is_handshaking() || server.is_handshaking() {
         return Err("TLS fixture did not validate as expected".into());
     }
     if client.protocol_version() != Some(rustls::ProtocolVersion::TLSv1_3)
@@ -187,6 +192,16 @@ pub(super) async fn exercise(
         || server.alpn_protocol() != Some(&b"http/1.1"[..])
     {
         return Err("unexpected negotiated TLS profile".into());
+    }
+
+    if case == Case::MatrixProtocol {
+        matrix_protocol::exercise(session, lines, connect, accept, host, &mut client, &mut server).await?;
+        note(transcript, "tls-result", serde_json::json!({
+            "case": case.label(), "verified": true, "tls13": true, "http1": true,
+            "typed_login": true, "typed_sync": true, "sdk_base_state": true,
+            "wrong_token_refused": true
+        }))?;
+        return Ok(());
     }
 
     let mut request = REQUEST.to_vec();

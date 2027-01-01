@@ -18,6 +18,7 @@ source = source.replace(marker, """    #[cfg(all(target_os = "linux", any(target
             ("catalog.matrix.tlsvalid", "valid", true),
             ("catalog.matrix.tlsbadca", "unknown_ca", false),
             ("catalog.matrix.tlsbadsan", "wrong_san", false),
+            ("catalog.matrix.tlsprotocol", "protocol", true),
         ] {
             let scratch = Scratch::new("external-matrix-tls");
             let root = scratch.path.join("managed-apps");
@@ -58,7 +59,14 @@ source = source.replace(marker, """    #[cfg(all(target_os = "linux", any(target
             if verified {
                 assert_eq!(result["tls13"], true);
                 assert_eq!(result["http1"], true);
-                assert_eq!(result["versions_fixture"], true);
+                if label == "protocol" {
+                    assert_eq!(result["typed_login"], true);
+                    assert_eq!(result["typed_sync"], true);
+                    assert_eq!(result["sdk_base_state"], true);
+                    assert_eq!(result["wrong_token_refused"], true);
+                } else {
+                    assert_eq!(result["versions_fixture"], true);
+                }
             } else {
                 assert_eq!(result["application_bytes"], 0);
             }

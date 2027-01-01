@@ -8,6 +8,8 @@ use sha2::{Digest, Sha256};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+mod tls_fixture;
+
 struct BlockingStdin(std::io::Stdin);
 
 impl tokio::io::AsyncRead for BlockingStdin {
@@ -88,15 +90,14 @@ impl SamLines {
         Ok(stream)
     }
 
-    async fn exact(&mut self, session: &mut ProbeSession, stream: u32, expected: &[u8]) -> Result<(), ProbeError> {
+    async fn take_exact(&mut self, session: &mut ProbeSession, stream: u32, length: usize) -> Result<Vec<u8>, ProbeError> {
         for _ in 0..128 {
             let pending = self.0.get_mut(&stream).ok_or("unknown SAM handle")?;
-            if pending.len() >= expected.len() {
-                if pending.as_slice() != expected {
-                    return Err("opaque private data mismatch".into());
+            if pending.len() >= length {
+                if pending.len() != length {
+                    return Err("unexpected trailing private data".into());
                 }
-                pending.clear();
-                return Ok(());
+                return Ok(std::mem::take(pending));
             }
             match session.next_event().await? {
                 AppEvent::Data(frame) => {
@@ -112,6 +113,13 @@ impl SamLines {
             }
         }
         Err("SAM event ceiling".into())
+    }
+
+    async fn exact(&mut self, session: &mut ProbeSession, stream: u32, expected: &[u8]) -> Result<(), ProbeError> {
+        if self.take_exact(session, stream, expected.len()).await? != expected {
+            return Err("opaque private data mismatch".into());
+        }
+        Ok(())
     }
 
     async fn line(&mut self, session: &mut ProbeSession, stream: u32) -> Result<String, ProbeError> {
@@ -168,7 +176,7 @@ fn fixture_authority(destination: &str) -> Result<String, ProbeError> {
     Ok(format!("{label}.b32.i2p:443"))
 }
 
-async fn private_sam_matrix(session: &mut ProbeSession, transcript: &Path) -> Result<(), ProbeError> {
+async fn private_sam_matrix(session: &mut ProbeSession, transcript: &Path, tls_case: Option<tls_fixture::Case>) -> Result<(), ProbeError> {
     let mut lines = SamLines::default();
     note(transcript, "sam-wire-phase", serde_json::json!("open-peer"))?;
     let peer = lines.open(session).await?;
@@ -262,13 +270,17 @@ async fn private_sam_matrix(session: &mut ProbeSession, transcript: &Path) -> Re
     if !remote.starts_with("DESTINATION=") {
         return Err("private accept destination absent".into());
     }
-    let request = b"\x16\x03\x03\x00\x05\x00\xff\x00\x0a\x0d";
-    let response = b"\x17\x03\x03\x00\x04\xfe\x00\x0d\x0a";
-    session.send(connect, &request[..3]).await?;
-    session.send(connect, &request[3..]).await?;
-    lines.exact(session, accept, request).await?;
-    session.send(accept, response).await?;
-    lines.exact(session, connect, response).await?;
+    if let Some(case) = tls_case {
+        tls_fixture::exercise(session, &mut lines, connect, accept, authorized.host(), case, transcript).await?;
+    } else {
+        let request = b"\x16\x03\x03\x00\x05\x00\xff\x00\x0a\x0d";
+        let response = b"\x17\x03\x03\x00\x04\xfe\x00\x0d\x0a";
+        session.send(connect, &request[..3]).await?;
+        session.send(connect, &request[3..]).await?;
+        lines.exact(session, accept, request).await?;
+        session.send(accept, response).await?;
+        lines.exact(session, connect, response).await?;
+    }
     if lines.0.values().any(|pending| !pending.is_empty()) {
         return Err("unexpected trailing private data".into());
     }
@@ -298,6 +310,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let app = app.ok_or("missing app identity")?;
     let instance = instance.filter(|id| *id != 0).ok_or("missing launch identity")?;
     let data = PathBuf::from(std::env::var_os("I2PR_APP_DATA_DIR").ok_or("missing app data directory")?);
+    let tls_case = tls_fixture::Case::from_app(app.as_str())?;
     let transcript = data.join(format!("transcript-{}-{instance}.jsonl", app.as_str()));
     note(&transcript, "start", serde_json::json!({"instance": instance.to_string()}))?;
 
@@ -312,8 +325,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             return Err("unexpected effective capability set".into());
         }
         note(&transcript, "capabilities", serde_json::json!(["Sam"]))?;
-        private_sam_matrix(&mut session, &transcript).await?;
-        note(&transcript, "sam-matrix-wire", serde_json::json!({"opaque_roundtrip":true,"closed":4}))?;
+        private_sam_matrix(&mut session, &transcript, tls_case).await?;
+        if tls_case.is_some() {
+            note(&transcript, "sam-matrix-wire", serde_json::json!({"tls_fixture":true,"closed":4}))?;
+        } else {
+            note(&transcript, "sam-matrix-wire", serde_json::json!({"opaque_roundtrip":true,"closed":4}))?;
+        }
         note(&transcript, "complete", serde_json::json!({}))?;
         Ok::<(), ProbeError>(())
     })

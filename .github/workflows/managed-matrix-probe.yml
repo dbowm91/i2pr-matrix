@@ -1,7 +1,7 @@
 name: Secured managed Matrix probe
 on:
   push:
-    branches: [work/managed-private-sam-matrix]
+    branches: [main]
   pull_request:
     paths: ['managed-probe/**', '.github/workflows/managed-matrix-probe.yml']
 permissions:
@@ -45,4 +45,4 @@ jobs:
         working-directory: router
         run: |
           export I2PR_EXTERNAL_APP_BINARY="$GITHUB_WORKSPACE/managed-probe/target/debug/i2pr-matrix-managed-probe"
-          cargo test --locked -p i2pr-daemon --lib app_runtime_qualification::tests::signed_external_matrix_probe_private_sam_wire -- --exact --test-threads=1 --nocapture
+          cargo test --locked -p i2pr-daemon --lib app_runtime_qualification::tests::signed_external_matrix_probe_private_sam_ -- --test-threads=1 --nocapture

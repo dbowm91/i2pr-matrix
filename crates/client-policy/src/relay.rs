@@ -28,7 +28,10 @@ pub struct LocalStream(TcpStream);
 impl LocalStream {
     pub fn new(socket: TcpStream) -> io::Result<Self> {
         if !socket.local_addr()?.ip().is_loopback() || !socket.peer_addr()?.ip().is_loopback() {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "nonlocal stream"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "nonlocal stream",
+            ));
         }
         socket.set_nonblocking(true)?;
         Ok(Self(socket))
@@ -143,7 +146,15 @@ impl OneShotRelay {
         };
         let destination = match gate.admit(&head[..boundary]) {
             Ok(authority) => authority,
-            Err(_) => return reply(&mut client, b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n", Outcome::Refused, deadline, cancelled),
+            Err(_) => {
+                return reply(
+                    &mut client,
+                    b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+                    Outcome::Refused,
+                    deadline,
+                    cancelled,
+                );
+            }
         };
         if let Some(reason) = stop(deadline, cancelled) {
             return Ok(reason);
@@ -152,11 +163,23 @@ impl OneShotRelay {
         if let Some(reason) = stop(deadline, cancelled) {
             return Ok(reason);
         }
-        let mut remote = match opened {
-            Ok(stream) => stream.0,
-            Err(_) => return reply(&mut client, b"HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n", Outcome::OpenFailed, deadline, cancelled),
-        };
-        if let Some(reason) = write_bounded(&mut client, b"HTTP/1.1 200 Connection Established\r\n\r\n", deadline, cancelled)? {
+        let mut remote =
+            match opened {
+                Ok(stream) => stream.0,
+                Err(_) => return reply(
+                    &mut client,
+                    b"HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+                    Outcome::OpenFailed,
+                    deadline,
+                    cancelled,
+                ),
+            };
+        if let Some(reason) = write_bounded(
+            &mut client,
+            b"HTTP/1.1 200 Connection Established\r\n\r\n",
+            deadline,
+            cancelled,
+        )? {
             return Ok(reason);
         }
         let mut forward = Direction::new(head[boundary..].to_vec());
@@ -195,7 +218,11 @@ struct Direction {
 
 impl Direction {
     fn new(bytes: Vec<u8>) -> Self {
-        Self { bytes, offset: 0, finished: false }
+        Self {
+            bytes,
+            offset: 0,
+            finished: false,
+        }
     }
 
     fn step(&mut self, source: &mut TcpStream, target: &mut TcpStream) -> io::Result<bool> {
@@ -213,7 +240,12 @@ impl Direction {
                     return Ok(true);
                 }
                 Ok(count) => self.bytes.truncate(count),
-                Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted) => {
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                    ) =>
+                {
                     self.bytes.clear();
                     return Ok(false);
                 }
@@ -226,7 +258,14 @@ impl Direction {
                 self.offset += count;
                 Ok(true)
             }
-            Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted) => Ok(false),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                ) =>
+            {
+                Ok(false)
+            }
             Err(e) => Err(e),
         }
     }

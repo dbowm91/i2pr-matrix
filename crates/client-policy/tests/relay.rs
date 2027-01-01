@@ -1,11 +1,14 @@
 use i2pr_matrix_client_policy::{
-    relay::{LocalStream, OneShotRelay, Outcome},
     ConnectGate, Homeserver,
+    relay::{LocalStream, OneShotRelay, Outcome},
 };
 use std::{
     io::{Read, Write},
     net::{Shutdown, TcpListener, TcpStream},
-    sync::{atomic::{AtomicBool, Ordering}, Arc},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -22,7 +25,8 @@ fn pair() -> (LocalStream, TcpStream) {
     let peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
     let (channel, _) = listener.accept().unwrap();
     peer.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-    peer.set_write_timeout(Some(Duration::from_secs(5))).unwrap();
+    peer.set_write_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
     (LocalStream::new(channel).unwrap(), peer)
 }
 fn request(target: &str) -> String {
@@ -30,7 +34,9 @@ fn request(target: &str) -> String {
 }
 fn connect(address: std::net::SocketAddr) -> TcpStream {
     let stream = TcpStream::connect(address).unwrap();
-    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
     stream
 }
 fn response(socket: &mut TcpStream) -> String {
@@ -49,10 +55,18 @@ fn split_head_coalesced_payload_and_bidirectional_half_close() {
     let relay = relay();
     let address = relay.local_addr().unwrap();
     let (channel, mut peer) = pair();
-    let owner = thread::spawn(move || relay.serve_one(
-        Instant::now() + Duration::from_secs(5), &AtomicBool::new(false),
-        |route, _, _| { assert_eq!(route.as_http_authority(), authority()); Ok(channel) },
-    ).unwrap());
+    let owner = thread::spawn(move || {
+        relay
+            .serve_one(
+                Instant::now() + Duration::from_secs(5),
+                &AtomicBool::new(false),
+                |route, _, _| {
+                    assert_eq!(route.as_http_authority(), authority());
+                    Ok(channel)
+                },
+            )
+            .unwrap()
+    });
     let mut client = connect(address);
     let request = request(&authority());
     let split = request.len() - 2;
@@ -65,7 +79,10 @@ fn split_head_coalesced_payload_and_bidirectional_half_close() {
     let mut bytes = [0; 5];
     peer.read_exact(&mut bytes).unwrap();
     assert_eq!(bytes, [0x16, 0x03, 0x03, 0, 0xff]);
-    assert!(TcpStream::connect(address).is_err(), "second admission allowed");
+    assert!(
+        TcpStream::connect(address).is_err(),
+        "second admission allowed"
+    );
     let long = vec![0x7f; 40000];
     client.write_all(&long).unwrap();
     client.shutdown(Shutdown::Write).unwrap();
@@ -88,13 +105,16 @@ fn refusal_never_opens_and_failed_open_never_retries() {
         let address = relay.local_addr().unwrap();
         let owner = thread::spawn(move || {
             let calls = std::cell::Cell::new(0);
-            let result = relay.serve_one(
-                Instant::now() + Duration::from_secs(5), &AtomicBool::new(false),
-                |_, _, _| {
-                    calls.set(calls.get() + 1);
-                    Err(std::io::ErrorKind::ConnectionRefused.into())
-                },
-            ).unwrap();
+            let result = relay
+                .serve_one(
+                    Instant::now() + Duration::from_secs(5),
+                    &AtomicBool::new(false),
+                    |_, _, _| {
+                        calls.set(calls.get() + 1);
+                        Err(std::io::ErrorKind::ConnectionRefused.into())
+                    },
+                )
+                .unwrap();
             assert_eq!(calls.get(), usize::from(valid));
             result
         });
@@ -115,10 +135,15 @@ fn refusal_never_opens_and_failed_open_never_retries() {
 fn stalled_head_and_idle_accept_observe_deadline() {
     let relay = relay();
     let address = relay.local_addr().unwrap();
-    let owner = thread::spawn(move || relay.serve_one(
-        Instant::now() + Duration::from_millis(250), &AtomicBool::new(false),
-        |_, _, _| panic!("must not dial"),
-    ).unwrap());
+    let owner = thread::spawn(move || {
+        relay
+            .serve_one(
+                Instant::now() + Duration::from_millis(250),
+                &AtomicBool::new(false),
+                |_, _, _| panic!("must not dial"),
+            )
+            .unwrap()
+    });
     let mut client = connect(address);
     client.write_all(b"CONNECT").unwrap();
     assert_eq!(owner.join().unwrap(), Outcome::Deadline);
@@ -126,10 +151,13 @@ fn stalled_head_and_idle_accept_observe_deadline() {
 }
 
 fn relay_fn_deadline() -> Outcome {
-    relay().serve_one(
-        Instant::now() + Duration::from_millis(100), &AtomicBool::new(false),
-        |_, _, _| panic!("must not dial"),
-    ).unwrap()
+    relay()
+        .serve_one(
+            Instant::now() + Duration::from_millis(100),
+            &AtomicBool::new(false),
+            |_, _, _| panic!("must not dial"),
+        )
+        .unwrap()
 }
 
 #[test]
@@ -139,10 +167,15 @@ fn cancellation_during_backpressure_releases_owner() {
     let (channel, _held_peer) = pair();
     let cancel = Arc::new(AtomicBool::new(false));
     let signal = Arc::clone(&cancel);
-    let owner = thread::spawn(move || relay.serve_one(
-        Instant::now() + Duration::from_secs(10), &signal,
-        |_, _, _| Ok(channel),
-    ).unwrap());
+    let owner = thread::spawn(move || {
+        relay
+            .serve_one(
+                Instant::now() + Duration::from_secs(10),
+                &signal,
+                |_, _, _| Ok(channel),
+            )
+            .unwrap()
+    });
     let mut client = connect(address);
     client.write_all(request(&authority()).as_bytes()).unwrap();
     assert!(response(&mut client).starts_with("HTTP/1.1 200"));

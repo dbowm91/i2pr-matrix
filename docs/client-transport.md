@@ -69,3 +69,14 @@ Matrix interoperability is qualified by the policy crate's mock tests.
 ## Standalone one-shot relay
 
 `relay::OneShotRelay` binds a literal loopback socket and accepts just one connection before dropping the listener. It admits exactly the policy-configured CONNECT authority, invokes a supplied local stream opener once, and returns a local status before forwarding opaque bidirectional bytes with bounded buffers and half-close propagation. Split heads and bounded coalesced tunnel bytes are handled. The relay does not create an outbound socket, resolve a name, terminate TLS, or retry a failed opener. Cancellation and an absolute deadline apply to accept, header, response and relay work; the caller-provided synchronous opener must cooperate with both. `LocalStream` accepts already-established loopback TCP streams, not a general dialer or proof of SAM negotiation. A production authenticated local IPC boundary, managed host integration, reusable bounded admission, TLS and Matrix qualification remain separate. Run `cargo test -p i2pr-matrix-client-policy --test relay --locked` for the offline two-endpoint fixtures.
+
+## Managed private TLS fixture
+
+The development-only managed probe exercises certificate-verified TLS 1.3
+with the fixed scoped private SAM stream: an ephemeral private CA, canonical
+Base32 SAN, ordinary hostname verification, and HTTP/1.1 ALPN. It uses a
+controlled local versions-path request/JSON response and requires typed
+unknown issuer and wrong SAN rejection before any application bytes. Its
+signed Secured fixture retains the SAM-only grant and original resource
+ceilings. It does not supply a Matrix SDK transport, production certificate
+provisioning, a reusable stream adapter or a federation server.
